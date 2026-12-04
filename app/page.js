@@ -14,6 +14,7 @@ import {catalogs,noQuoteExample} from '../lib/catalog.mjs';
 import {toArabicDigits} from '../lib/digits.mjs';
 import {beginDraft,resolveDraftChoice} from '../lib/quote-draft.mjs';
 import Clarification from './clarification.js';
+import QuoteReview from './quote-review.js';
 const undoMs=5000;
 const money=n=>new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB',numberingSystem:'latn'}).format(n);
 export default function Page(){
@@ -150,6 +151,7 @@ export default function Page(){
       :<Empty className="empty min-h-48 border border-dashed"><EmptyHeader><EmptyMedia variant="icon"><span aria-hidden="true">▤</span></EmptyMedia><EmptyTitle>{result?(result.intent==='other'?'ไม่ใช่คำขอราคา':'ยังไม่ชัดว่าเป็นคำขอราคา'):'ยังไม่มีร่างใบเสนอราคา'}</EmptyTitle><EmptyDescription>{result?'ยังไม่เปิดร่างใบเสนอราคาจากข้อความนี้':'ส่งข้อความเพื่อดูเจตนา รายการสินค้า และราคาจากแคตตาล็อก'}</EmptyDescription></EmptyHeader></Empty>}
      </CardContent>
      {draft&&<div hidden={busy||!!pending}><Clarification key={draftVersion} draft={result} onChange={applyDraftChange}/></div>}
+     {draft&&!pending&&!busy&&<QuoteReview key={draftVersion} draft={result} shop={shop} onChange={applyDraftChange}/>}
      {submitted&&<CardFooter><p className="source">ข้อความต้นทาง: {toArabicDigits(submitted)}</p></CardFooter>}
     </Card>
    </section>
