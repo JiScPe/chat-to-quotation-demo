@@ -1,0 +1,101 @@
+{
+  "name": "Quote intake bridge (local Phase 2)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "quote-intake",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "391e8228-e467-4192-a549-d685f1bc2853",
+      "name": "Quote request webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -260,
+        0
+      ],
+      "webhookId": "c3d23802-3776-4228-a1c0-d6ddfb116dcd"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:3000/api/intake",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ ({ catalog: $json.body?.catalog ?? null, message: $json.body?.message ?? null }) }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "json"
+            }
+          },
+          "timeout": 30000
+        }
+      },
+      "id": "438a3c37-4f23-4899-a170-09fd1beb7758",
+      "name": "Next.js intake API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        0
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      },
+      "id": "ff03e4af-8c80-48ac-bda7-576dfee2a08c",
+      "name": "Return intake response",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        260,
+        0
+      ]
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Quote request webhook": {
+      "main": [
+        [
+          {
+            "node": "Next.js intake API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Next.js intake API": {
+      "main": [
+        [
+          {
+            "node": "Return intake response",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "tags": []
+}
