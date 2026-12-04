@@ -1,5 +1,6 @@
 'use client';
 import {useRef,useState} from 'react';
+import QuoteReview from './quote-review.js';
 import {catalogs,noQuoteExample} from '../lib/catalog.mjs';
 import {toArabicDigits} from '../lib/digits.mjs';
 import {beginDraft} from '../lib/quote-draft.mjs';
@@ -52,6 +53,7 @@ export default function Page(){
     </div>
     {draft&&<Clarification key={draftVersion} draft={result} onChange={setResult}/>}
     {submitted&&<p className="source">ข้อความต้นทาง: {toArabicDigits(submitted)}</p>}
+    {draft&&!pending&&<QuoteReview key={draftVersion} draft={result} shop={shop} onChange={setResult}/>}
    </section>
   </div>
   <footer><span>● ราคามาจากแคตตาล็อกตัวอย่าง ไม่ได้ให้โมเดลตั้งราคา</span><span>QUOTE DESK / PROTOTYPE</span></footer>
