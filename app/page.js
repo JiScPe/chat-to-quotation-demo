@@ -21,6 +21,8 @@ export default function Page(){
  const [shop,setShop]=useState(catalogs[0]),[message,setMessage]=useState(''),[submitted,setSubmitted]=useState(''),[result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [pending,setPending]=useState(null),[notice,setNotice]=useState(''),[draftVersion,setDraftVersion]=useState(0);
  const [undo,setUndo]=useState(null);
+ const [quotaMessage,setQuotaMessage]=useState('');
+ const [quotaSample,setQuotaSample]=useState(null);
  const input=useRef(null), request=useRef(null), undoRef=useRef(null), draft=result?.intent==='quote';
  useEffect(()=>{
   if(!undo)return;
@@ -62,7 +64,7 @@ export default function Page(){
   if(next!==message){remember('ใส่ข้อความตัวอย่างแล้ว',true);setMessage(next);}
   input.current?.focus();
  }
- function selectShop(c){if(c.id!==shop.id){remember('เปลี่ยนแคตตาล็อกแล้ว',true);setShop(c);setMessage('');setSubmitted('');setResult(null);setError('');setPending(null);setNotice('');}}
+ function selectShop(c){if(c.id!==shop.id){remember('เปลี่ยนแคตตาล็อกแล้ว',true);setShop(c);setMessage('');setSubmitted('');setResult(null);setError('');setPending(null);setNotice('');setQuotaSample(null);}}
  function openDraft(data,snapshot){setResult(beginDraft(data));setSubmitted(snapshot);setDraftVersion(v=>v+1);}
  function chooseDraft(choice){
   remember({append:'เพิ่มรายการในใบเดิมแล้ว',replace:'เริ่มใบใหม่แล้ว',cancel:'ยกเลิกคำขอใหม่แล้ว'}[choice]);
@@ -73,15 +75,19 @@ export default function Page(){
   }
   setPending(null);
  }
- async function submit(e){
-  e.preventDefault();if(busy||pending||!message.trim())return;
-  const snapshot=message.trim(), controller=new AbortController();
+ async function submit(e,sample=false){
+  e.preventDefault();if(busy||pending||(!sample&&!message.trim()))return;
+  const snapshot=message.trim();
+  const controller=new AbortController();
   request.current=controller;setBusy(true);setError('');setNotice('');
   try{
-   const r=await fetch('/api/intake',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:snapshot,catalog:shop.id}),signal:controller.signal});
+   const r=await fetch('/api/intake',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(sample?{sample:'catalog-quote',catalog:shop.id}:{message:snapshot,catalog:shop.id}),signal:controller.signal});
    const data=await r.json();
    if(request.current!==controller)return;
+   if(r.status===429&&data.code==='demo_quota'){setQuotaMessage(data.error);return;}
    if(!r.ok)throw Error(data.error||'อ่านคำขอไม่สำเร็จ');
+   if(sample){setQuotaSample(data);return;}
+   setQuotaMessage('');setQuotaSample(null);
    remember('อ่านคำขอแล้ว');
    if(draft){
     if(data.intent==='quote')setPending({data,snapshot});
@@ -123,6 +129,7 @@ export default function Page(){
          <Button type="button" variant="outline" size="sm" disabled={busy||!!pending} onClick={()=>useSample(noQuoteExample)}>ถามสต็อก</Button>
         </div></div>
         <Button className="primary w-full justify-between" disabled={busy||!!pending||!message.trim()}>{busy?'กำลังอ่าน…':'อ่านคำขอราคา'}<ArrowRight data-icon="inline-end" aria-hidden="true"/></Button>
+        {quotaMessage&&<Alert role="status" className="warning" data-demo-quota><AlertDescription>{quotaMessage}<Button type="button" variant="outline" size="sm" className="mt-2" disabled={busy||!!pending} onClick={e=>submit(e,true)}>ดูผลตัวอย่าง (ไม่เรียก AI)</Button></AlertDescription></Alert>}
         {error&&<Alert variant="destructive" className="warning"><AlertDescription>{error}</AlertDescription></Alert>}
        </FieldGroup>
       </form>
@@ -137,6 +144,7 @@ export default function Page(){
       {result&&<Badge variant="outline" className="mode ml-auto">{result.mode==='fixture'?'ตัวอ่านจำลอง':result.mode==='typhoon'?'Typhoon':'โมเดลจริง'}</Badge>}
      </CardHeader>
      <CardContent aria-live="polite" className="results">
+      {quotaSample&&<Alert role="status" data-quota-sample><AlertDescription><strong>ผลตัวอย่าง · ตัวอ่านจำลอง</strong><p>{quotaSample.sampleMessage}</p><ul>{quotaSample.items.map((item,i)=><li key={i}>{item.name} · {item.quantity} {item.unit} · {money(item.lineTotal)}</li>)}</ul><p>ยอดรวม {money(quotaSample.items.reduce((sum,item)=>sum+item.lineTotal,0))}</p></AlertDescription></Alert>}
       {notice&&<Alert role="status" className="warning"><AlertDescription>{notice}</AlertDescription></Alert>}
       {pending&&<Alert role="status" className="warning draft-choice" aria-labelledby="draft-choice-title">
        <AlertDescription id="draft-choice-title"><strong>มีคำขอราคาใหม่ ร่างเดิมยังไม่เปลี่ยน</strong></AlertDescription>
