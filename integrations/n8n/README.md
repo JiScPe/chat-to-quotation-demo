@@ -45,3 +45,20 @@ deployment are needed. The Phase 1 app does not depend on n8n.
    actual n8n and directly to Next and asserts identical status and JSON:
    a priced office SKU (`OF-A480`, 129 THB × 2 = 258 THB), and rejected
    invalid catalog (HTTP 400). It never sends any real customer information.
+
+## Verification
+
+[Actual local n8n execution and Next.js API results](../../docs/verification/issue-8-n8n-intake.png)
+
+The workflow was imported and activated on an isolated n8n 1.110.1 instance
+(Node 22.13.0), bound only to loopback. Both smoke cases matched the actual
+Next.js fixture API status and full response body. The existing app suite
+passed 35/35. No external accounts or real customer data were used.
+
+The npm registry used on the verification machine could not resolve a
+transitive dependency of n8n 2.50.7. The older version above was used only for
+this local smoke test, not as a production version recommendation. When
+reproducing with 1.x, use **Active** instead of **Publish**. If the optional
+public management API fails to start in that npm setup, set
+`N8N_PUBLIC_API_DISABLED=true` before starting n8n; the local workflow
+webhook does not need that management API.
