@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { POST } from '../app/api/intake/route.js';
 const req=(catalog,message)=>POST(new Request('http://localhost/api/intake',{method:'POST',body:JSON.stringify({catalog,message})}));
 test('Thai free text prices two lines from the selected catalog', async()=>{
- const r=await req('office','ขอราคา กระดาษ A4 80 แกรม ๒ รีม และปากกาลูกลื่นสีน้ำเงิน หก ด้าม');
+ const r=await req('office','ขอราคา กระดาษ A4 80 แกรม \u0e52 รีม และปากกาลูกลื่นสีน้ำเงิน หก ด้าม');
  assert.equal(r.status,200);
  const result=await r.json();
  assert.equal(result.intent,'quote');

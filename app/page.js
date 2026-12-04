@@ -1,13 +1,14 @@
 'use client';
 import {useRef,useState} from 'react';
 import {catalogs,noQuoteExample} from '../lib/catalog.mjs';
-const money=n=>new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB'}).format(n);
+import {toArabicDigits} from '../lib/digits.mjs';
+const money=n=>new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB',numberingSystem:'latn'}).format(n);
 export default function Page(){
  const [shop,setShop]=useState(catalogs[0]),[message,setMessage]=useState(''),[submitted,setSubmitted]=useState(''),[result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [pending,setPending]=useState(null),[notice,setNotice]=useState('');
  const input=useRef(null), draft=result?.intent==='quote';
  const amounts=draft?result.items.map(x=>x.lineTotal).filter(n=>n!==null):[];
- function useSample(sample){setMessage(sample);input.current?.focus();}
+ function useSample(sample){setMessage(toArabicDigits(sample));input.current?.focus();}
  function selectShop(c){if(c.id!==shop.id){setShop(c);setMessage('');setSubmitted('');setResult(null);setError('');setPending(null);setNotice('');}}
  async function submit(e){
   e.preventDefault();if(busy||!message.trim())return;
@@ -45,7 +46,7 @@ export default function Page(){
     {draft?<><div className="resultBanner"><div><strong>ร่างใบเสนอราคา</strong><small>{shop.title} · {result.items.length} รายการ</small></div><span className="pill">ฉบับร่าง</span></div><ul className="items">{result.items.map((item,i)=><li key={i}><div><strong>{item.name||'ยังไม่ระบุสินค้า'}</strong><small>{item.sku||'ยังไม่จับคู่ SKU'} · {item.quantity??'ไม่ระบุจำนวน'} {item.unit||'ไม่ระบุหน่วย'}</small></div><div className="prices"><strong>{item.lineTotal!==null?money(item.lineTotal):'ยังไม่คิดราคา'}</strong>{item.unitPrice!==null&&<small>{money(item.unitPrice)} / {item.unit}</small>}</div></li>)}</ul><div className="sum"><span>รวมรายการที่คิดราคาได้</span><strong>{amounts.length?money(amounts.reduce((a,b)=>a+b,0)):'—'}</strong></div>{result.items.some(x=>x.lineTotal===null)&&<p className="warning">บางรายการยังไม่คิดราคา เพราะข้อมูลไม่ครบหรือไม่ตรงแคตตาล็อก</p>}</>
     :<div className="empty"><span aria-hidden="true">▤</span><strong>{result?(result.intent==='other'?'ไม่ใช่คำขอราคา':'ยังไม่ชัดว่าเป็นคำขอราคา'):'ยังไม่มีร่างใบเสนอราคา'}</strong><small>{result?'ยังไม่เปิดร่างใบเสนอราคาจากข้อความนี้':'ส่งข้อความเพื่อดูเจตนา รายการสินค้า และราคาจากแคตตาล็อก'}</small></div>}
     </div>
-    {submitted&&<p className="source">ข้อความต้นทาง: {submitted}</p>}
+    {submitted&&<p className="source">ข้อความต้นทาง: {toArabicDigits(submitted)}</p>}
    </section>
   </div>
   <footer><span>● ราคามาจากแคตตาล็อกตัวอย่าง ไม่ได้ให้โมเดลตั้งราคา</span><span>QUOTE DESK / PROTOTYPE</span></footer>
