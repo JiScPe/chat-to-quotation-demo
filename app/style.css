@@ -17,3 +17,7 @@
 .followup-form input{font:inherit;border:1px solid var(--line);border-radius:9px;padding:7px 10px;width:100%;min-width:0}
 .clarification .confirm-draft{margin-top:12px;background:var(--green);color:#fff}
 .confirmation-result{font-weight:700;color:var(--green)}
+
+.draft-choice p{margin:0 0 .65rem}
+.draft-choice div{display:flex;flex-wrap:wrap;gap:.5rem}
+.draft-choice button{padding:.45rem .65rem;border:1px solid currentColor;border-radius:.45rem;cursor:pointer;font:inherit}
