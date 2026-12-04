@@ -4,18 +4,22 @@ import {catalogs,noQuoteExample} from '../lib/catalog.mjs';
 const money=n=>new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB'}).format(n);
 export default function Page(){
  const [shop,setShop]=useState(catalogs[0]),[message,setMessage]=useState(''),[submitted,setSubmitted]=useState(''),[result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [pending,setPending]=useState(null),[notice,setNotice]=useState('');
  const input=useRef(null), draft=result?.intent==='quote';
  const amounts=draft?result.items.map(x=>x.lineTotal).filter(n=>n!==null):[];
  function useSample(sample){setMessage(sample);input.current?.focus();}
- function selectShop(c){if(c.id!==shop.id){setShop(c);setMessage('');setSubmitted('');setResult(null);setError('');}}
+ function selectShop(c){if(c.id!==shop.id){setShop(c);setMessage('');setSubmitted('');setResult(null);setError('');setPending(null);setNotice('');}}
  async function submit(e){
   e.preventDefault();if(busy||!message.trim())return;
-  const snapshot=message.trim();setBusy(true);setError('');
+  const snapshot=message.trim();setBusy(true);setError('');setNotice('');setPending(null);
   try{
    const r=await fetch('/api/intake',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:snapshot,catalog:shop.id})});
    const data=await r.json();
    if(!r.ok)throw Error(data.error||'อ่านคำขอไม่สำเร็จ');
-   setResult(data);setSubmitted(snapshot);
+   if(draft){
+    if(data.intent==='quote')setPending({data,snapshot});
+    else setNotice('ข้อความล่าสุดไม่เริ่มร่างใหม่ ร่างเดิมยังอยู่');
+   }else{setResult(data);setSubmitted(snapshot);}
   }catch{setError('อ่านคำขอไม่สำเร็จ ลองใหม่ได้โดยไม่เปลี่ยนร่างเดิม');}
   finally{setBusy(false);}
  }
@@ -34,12 +38,14 @@ export default function Page(){
      {error&&<p role="alert" className="warning">{error}</p>}
     </form>
    </section>
-   <section aria-labelledby="outputTitle" className="panel"><div className="panelHead"><span className="tile">02</span><div><h2 id="outputTitle">ผลการอ่าน</h2><small>ข้อมูลพร้อมตรวจ ไม่ใช่ออเดอร์จริง</small></div>{result&&<span className="mode">{result.mode==='fixture'?'ตัวอ่านจำลอง':'โมเดลจริง'}</span>}</div>
+   <section aria-labelledby="outputTitle" className="panel"><div className="panelHead"><span className="tile">02</span><div><h2 id="outputTitle">ผลการอ่าน</h2><small>ข้อมูลพร้อมตรวจ ไม่ใช่ออเดอร์จริง</small></div>{result&&<span className="mode">{result.mode==='fixture'?'ตัวอ่านจำลอง':result.mode==='typhoon'?'Typhoon':'โมเดลจริง'}</span>}</div>
     <div aria-live="polite" className="results">
+    {notice&&<p className="warning">{notice}</p>}
+    {pending&&<div className="warning"><p>มีคำขอราคาใหม่ ร่างเดิมยังไม่ถูกเปลี่ยน</p><button type="button" onClick={()=>{setResult(pending.data);setSubmitted(pending.snapshot);setPending(null);}}>เริ่มร่างใหม่แทนร่างเดิม</button> <button type="button" onClick={()=>setPending(null)}>เก็บร่างเดิม</button></div>}
     {draft?<><div className="resultBanner"><div><strong>ร่างใบเสนอราคา</strong><small>{shop.title} · {result.items.length} รายการ</small></div><span className="pill">ฉบับร่าง</span></div><ul className="items">{result.items.map((item,i)=><li key={i}><div><strong>{item.name||'ยังไม่ระบุสินค้า'}</strong><small>{item.sku||'ยังไม่จับคู่ SKU'} · {item.quantity??'ไม่ระบุจำนวน'} {item.unit||'ไม่ระบุหน่วย'}</small></div><div className="prices"><strong>{item.lineTotal!==null?money(item.lineTotal):'ยังไม่คิดราคา'}</strong>{item.unitPrice!==null&&<small>{money(item.unitPrice)} / {item.unit}</small>}</div></li>)}</ul><div className="sum"><span>รวมรายการที่คิดราคาได้</span><strong>{amounts.length?money(amounts.reduce((a,b)=>a+b,0)):'—'}</strong></div>{result.items.some(x=>x.lineTotal===null)&&<p className="warning">บางรายการยังไม่คิดราคา เพราะข้อมูลไม่ครบหรือไม่ตรงแคตตาล็อก</p>}</>
     :<div className="empty"><span aria-hidden="true">▤</span><strong>{result?(result.intent==='other'?'ไม่ใช่คำขอราคา':'ยังไม่ชัดว่าเป็นคำขอราคา'):'ยังไม่มีร่างใบเสนอราคา'}</strong><small>{result?'ยังไม่เปิดร่างใบเสนอราคาจากข้อความนี้':'ส่งข้อความเพื่อดูเจตนา รายการสินค้า และราคาจากแคตตาล็อก'}</small></div>}
     </div>
-    {submitted&&<p className="source">ข้อความที่อ่านล่าสุด: {submitted}</p>}
+    {submitted&&<p className="source">ข้อความต้นทาง: {submitted}</p>}
    </section>
   </div>
   <footer><span>● ราคามาจากแคตตาล็อกตัวอย่าง ไม่ได้ให้โมเดลตั้งราคา</span><span>QUOTE DESK / PROTOTYPE</span></footer>
