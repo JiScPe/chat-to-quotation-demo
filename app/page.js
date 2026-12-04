@@ -1,19 +1,47 @@
 'use client';
-import {useRef,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {catalogs,noQuoteExample} from '../lib/catalog.mjs';
 import {toArabicDigits} from '../lib/digits.mjs';
 import {beginDraft,resolveDraftChoice} from '../lib/quote-draft.mjs';
 import Clarification from './clarification.js';
+const undoMs=5000;
 const money=n=>new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB',numberingSystem:'latn'}).format(n);
 export default function Page(){
  const [shop,setShop]=useState(catalogs[0]),[message,setMessage]=useState(''),[submitted,setSubmitted]=useState(''),[result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [pending,setPending]=useState(null),[notice,setNotice]=useState(''),[draftVersion,setDraftVersion]=useState(0);
- const input=useRef(null), draft=result?.intent==='quote';
+ const [undo,setUndo]=useState(null);
+ const input=useRef(null), request=useRef(null), draft=result?.intent==='quote';
+ useEffect(()=>{
+  if(!undo)return;
+  const timer=setTimeout(()=>setUndo(entry=>entry===undo?null:entry),Math.max(0,undo.until-Date.now()));
+  return ()=>clearTimeout(timer);
+ },[undo]);
  const amounts=draft?result.items.map(x=>x.lineTotal).filter(n=>n!==null):[];
- function useSample(sample){setMessage(toArabicDigits(sample));input.current?.focus();}
- function selectShop(c){if(c.id!==shop.id){setShop(c);setMessage('');setSubmitted('');setResult(null);setError('');setPending(null);setNotice('');}}
+ function remember(label,restoreMessage=false){
+  setUndo({label,until:Date.now()+undoMs,shop,message,restoreMessage,submitted,result,error,pending,notice,draftVersion});
+ }
+ function undoLast(){
+  if(!undo||Date.now()>=undo.until){setUndo(null);return;}
+  request.current?.abort();request.current=null;setBusy(false);
+  setShop(undo.shop);setSubmitted(undo.submitted);setResult(undo.result);
+  if(undo.restoreMessage)setMessage(undo.message);
+  setError(undo.error);setPending(undo.pending);setNotice(undo.notice);setDraftVersion(undo.draftVersion);
+  setUndo(null);
+ }
+ function applyDraftChange(next){
+  if(next===result)return;
+  remember(next.confirmed?'ยืนยันร่างแล้ว':'อัปเดตร่างแล้ว');
+  setResult(next);
+ }
+ function useSample(sample){
+  const next=toArabicDigits(sample);
+  if(next!==message){remember('ใส่ข้อความตัวอย่างแล้ว',true);setMessage(next);}
+  input.current?.focus();
+ }
+ function selectShop(c){if(c.id!==shop.id){remember('เปลี่ยนแคตตาล็อกแล้ว',true);setShop(c);setMessage('');setSubmitted('');setResult(null);setError('');setPending(null);setNotice('');}}
  function openDraft(data,snapshot){setResult(beginDraft(data));setSubmitted(snapshot);setDraftVersion(v=>v+1);}
  function chooseDraft(choice){
+  remember({append:'เพิ่มรายการในใบเดิมแล้ว',replace:'เริ่มใบใหม่แล้ว',cancel:'ยกเลิกคำขอใหม่แล้ว'}[choice]);
   const next=resolveDraftChoice(result,pending.data,choice);
   if(next!==result){
    setResult(next);setSubmitted(pending.snapshot);
@@ -23,18 +51,21 @@ export default function Page(){
  }
  async function submit(e){
   e.preventDefault();if(busy||pending||!message.trim())return;
-  const snapshot=message.trim();setBusy(true);setError('');setNotice('');
+  const snapshot=message.trim(), controller=new AbortController();
+  request.current=controller;setBusy(true);setError('');setNotice('');
   try{
-   const r=await fetch('/api/intake',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:snapshot,catalog:shop.id})});
+   const r=await fetch('/api/intake',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:snapshot,catalog:shop.id}),signal:controller.signal});
    const data=await r.json();
+   if(request.current!==controller)return;
    if(!r.ok)throw Error(data.error||'อ่านคำขอไม่สำเร็จ');
+   remember('อ่านคำขอแล้ว');
    if(draft){
     if(data.intent==='quote')setPending({data,snapshot});
     else setNotice('ข้อความล่าสุดไม่เริ่มร่างใหม่ ร่างเดิมยังอยู่');
    }else if(data.intent==='quote'){openDraft(data,snapshot);}
    else{setResult(data);setSubmitted(snapshot);}
-  }catch{setError('อ่านคำขอไม่สำเร็จ ลองใหม่ได้โดยไม่เปลี่ยนร่างเดิม');}
-  finally{setBusy(false);}
+  }catch{if(request.current===controller)setError('อ่านคำขอไม่สำเร็จ ลองใหม่ได้โดยไม่เปลี่ยนร่างเดิม');}
+  finally{if(request.current===controller){request.current=null;setBusy(false);}}
  }
  return <>
  <header><div className="shell bar"><div className="brand"><span className="mark" aria-hidden="true">▤</span><div>Quote<span>Desk</span><small>FASTWORK PORTFOLIO</small></div></div><span className="pill">● เดโม · ข้อมูลสมมติ</span></div></header>
@@ -53,6 +84,7 @@ export default function Page(){
    </section>
    <section aria-labelledby="outputTitle" className="panel"><div className="panelHead"><span className="tile">02</span><div><h2 id="outputTitle">ผลการอ่าน</h2><small>ข้อมูลพร้อมตรวจ ไม่ใช่ออเดอร์จริง</small></div>{result&&<span className="mode">{result.mode==='fixture'?'ตัวอ่านจำลอง':result.mode==='typhoon'?'Typhoon':'โมเดลจริง'}</span>}</div>
     <div aria-live="polite" className="results">
+    {undo&&<div className="undo-action"><span role="status">{undo.label} ย้อนกลับได้ภายใน 5 วินาที</span><button type="button" onClick={undoLast}>ย้อนกลับ</button></div>}
     {notice&&<p className="warning">{notice}</p>}
     {pending&&<section className="warning draft-choice" aria-labelledby="draft-choice-title">
      <p id="draft-choice-title"><strong>มีคำขอราคาใหม่ ร่างเดิมยังไม่เปลี่ยน</strong></p>
@@ -66,7 +98,7 @@ export default function Page(){
     {draft?<><div className="resultBanner"><div><strong>ร่างใบเสนอราคา</strong><small>{shop.title} · {result.items.length} รายการ</small></div><span className="pill">{result.confirmed?'ยืนยันข้อมูลแล้ว':'ฉบับร่าง'}</span></div><ul className="items">{result.items.map((item,i)=><li key={i}><div><strong><span className="line-no">{i+1}.</span> {item.name||'ยังไม่ระบุสินค้า'}</strong><small>{item.sku||'ยังไม่จับคู่ SKU'} · {item.quantity??'ไม่ระบุจำนวน'} {item.unit||'ไม่ระบุหน่วย'}</small></div><div className="prices"><strong>{item.lineTotal!==null?money(item.lineTotal):'ยังไม่คิดราคา'}</strong>{item.unitPrice!==null&&<small>{money(item.unitPrice)} / {item.unit}</small>}</div></li>)}</ul><div className="sum"><span>รวมรายการที่คิดราคาได้</span><strong>{amounts.length?money(amounts.reduce((a,b)=>a+b,0)):'—'}</strong></div>{result.items.some(x=>x.lineTotal===null)&&<p className="warning">บางรายการยังไม่คิดราคา เพราะข้อมูลไม่ครบหรือไม่ตรงแคตตาล็อก</p>}</>
     :<div className="empty"><span aria-hidden="true">▤</span><strong>{result?(result.intent==='other'?'ไม่ใช่คำขอราคา':'ยังไม่ชัดว่าเป็นคำขอราคา'):'ยังไม่มีร่างใบเสนอราคา'}</strong><small>{result?'ยังไม่เปิดร่างใบเสนอราคาจากข้อความนี้':'ส่งข้อความเพื่อดูเจตนา รายการสินค้า และราคาจากแคตตาล็อก'}</small></div>}
     </div>
-    {draft&&<div hidden={!!pending}><Clarification key={draftVersion} draft={result} onChange={setResult}/></div>}
+    {draft&&<div hidden={busy||!!pending}><Clarification key={draftVersion} draft={result} onChange={applyDraftChange}/></div>}
     {submitted&&<p className="source">ข้อความต้นทาง: {toArabicDigits(submitted)}</p>}
    </section>
   </div>

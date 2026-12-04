@@ -23,3 +23,6 @@
 .draft-choice button{padding:.45rem .65rem;border:1px solid currentColor;border-radius:.45rem;cursor:pointer;font:inherit}
 
 .line-no{font-variant-numeric:tabular-nums;margin-inline-end:.25rem}
+
+.undo-action{display:flex;align-items:center;justify-content:space-between;gap:.75rem;background:#e6f4ef;color:#163b36;padding:.65rem .8rem;border-radius:.55rem;margin-block-end:.75rem}
+.undo-action button{background:#fff;border:1px solid currentColor;border-radius:.4rem;padding:.3rem .6rem;font:inherit;cursor:pointer;white-space:nowrap}

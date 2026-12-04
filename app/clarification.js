@@ -4,8 +4,8 @@ import {answerDraft,confirmDraft,missingFields} from '../lib/quote-draft.mjs';
 import {toArabicDigits} from '../lib/digits.mjs';
 
 export default function Clarification({draft,onChange}){
- const [selected,setSelected]=useState(''),[reply,setReply]=useState(''),[turns,setTurns]=useState([]),[error,setError]=useState('');
- const fields=missingFields(draft);
+ const [selected,setSelected]=useState(''),[reply,setReply]=useState(''),[error,setError]=useState('');
+ const fields=missingFields(draft), turns=draft.turns??[];
  const current=fields.find(q=>q.key===selected)??fields[0];
 
  function send(e){
@@ -13,9 +13,9 @@ export default function Clarification({draft,onChange}){
   if(!current||!reply.trim())return;
   const result=answerDraft(draft,current.key,reply);
   if(!result.ok){setError('คำตอบยังใช้กับช่องนี้ไม่ได้ ลองตอบคำถามเดิมหรือเลือกช่องที่ต้องการเติม');return;}
-  setTurns(old=>[...old,{question:current.question,answer:toArabicDigits(reply.trim())}]);
+
   setSelected('');setReply('');setError('');
-  onChange(result.draft);
+  onChange({...result.draft,turns:[...turns,{question:current.question,answer:toArabicDigits(reply.trim())}]});
  }
 
  return <section className="clarification" aria-labelledby="clarification-title">
