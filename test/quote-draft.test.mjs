@@ -96,3 +96,35 @@ test('replace starts a new unconfirmed draft without carrying old items or conta
  assert.equal(next.phone,null);
  assert.equal(next.confirmed,false);
 });
+
+test('adding the same verified SKU and unit adds quantities and line amounts without adding rows',()=>{
+ const paper={...intake.items[0],quantity:2};
+ const folder={...second.items[0]};
+ const original=beginDraft({...intake,items:[paper,folder]});
+ const next=resolveDraftChoice(original,{...intake,items:[{...paper,quantity:3,unit:'reams'}]},'append');
+ assert.deepEqual(next.items.map(({sku,quantity,lineTotal})=>[sku,quantity,lineTotal]),
+  [[original.items[0].sku,5,645],[original.items[1].sku,3,144]]);
+ assert.equal(next.items[0].unit,'รีม');
+ assert.equal(original.items[0].quantity,2);
+});
+
+test('a different unit and unmatched or incomplete rows are not combined',()=>{
+ const row={...intake.items[0],quantity:2};
+ const unknown={...row,sku:null};
+ const original=beginDraft({...intake,items:[row,unknown,{...row,quantity:null}]});
+ const next=resolveDraftChoice(original,{...intake,items:[{...row,unit:'แผ่น'},unknown]},'append');
+ assert.deepEqual(next.items.map(({quantity,lineTotal})=>[quantity,lineTotal]),
+  [[2,258],[2,null],[null,null],[2,null],[2,null]]);
+ assert.equal(next.items[3].unit,'แผ่น');
+});
+
+test('canceling a valid request keeps the exact confirmed draft, contact, and total',()=>{
+ const original=confirmDraft(beginDraft({...intake,customer:'บริษัทเดิม',phone:'0000000002',
+  items:[{...intake.items[0],quantity:2}]}));
+ assert.equal(original.confirmed,true);
+ const result=resolveDraftChoice(original,second,'cancel');
+ assert.equal(result,original);
+ assert.equal(result.items[0].lineTotal,258);
+ assert.equal(result.customer,'บริษัทเดิม');
+ assert.equal(result.phone,'0000000002');
+});

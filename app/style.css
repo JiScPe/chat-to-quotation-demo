@@ -21,3 +21,5 @@
 .draft-choice p{margin:0 0 .65rem}
 .draft-choice div{display:flex;flex-wrap:wrap;gap:.5rem}
 .draft-choice button{padding:.45rem .65rem;border:1px solid currentColor;border-radius:.45rem;cursor:pointer;font:inherit}
+
+.line-no{font-variant-numeric:tabular-nums;margin-inline-end:.25rem}
