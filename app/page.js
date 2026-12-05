@@ -15,6 +15,7 @@ import {toArabicDigits} from '../lib/digits.mjs';
 import {beginDraft,resolveDraftChoice} from '../lib/quote-draft.mjs';
 import Clarification from './clarification.js';
 import QuoteReview from './quote-review.js';
+import QuotePdf from './quote-pdf.js';
 const undoMs=5000;
 const money=n=>new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB',numberingSystem:'latn'}).format(n);
 export default function Page(){
@@ -160,6 +161,7 @@ export default function Page(){
      </CardContent>
      {draft&&<div hidden={busy||!!pending}><Clarification key={draftVersion} draft={result} onChange={applyDraftChange}/></div>}
      {draft&&!pending&&!busy&&<QuoteReview key={draftVersion} draft={result} shop={shop} onChange={applyDraftChange}/>}
+     {draft&&!pending&&!busy&&<QuotePdf key={draftVersion} draft={result}/>}
      {submitted&&<CardFooter><p className="source">ข้อความต้นทาง: {toArabicDigits(submitted)}</p></CardFooter>}
     </Card>
    </section>
