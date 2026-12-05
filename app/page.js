@@ -10,15 +10,20 @@ import {Empty,EmptyDescription,EmptyHeader,EmptyMedia,EmptyTitle} from '@/compon
 import {Field,FieldGroup,FieldLabel} from '@/components/ui/field';
 import {Textarea} from '@/components/ui/textarea';
 import {ToggleGroup,ToggleGroupItem} from '@/components/ui/toggle-group';
-import {catalogs,noQuoteExample} from '../lib/catalog.mjs';
+import {catalogs} from '../lib/catalog.mjs';
+import {localeCopy,catalogCopy,displaySku,displayUnit,itemCount,money,stockExample} from '../lib/locale.mjs';
 import {toArabicDigits} from '../lib/digits.mjs';
 import {beginDraft,resolveDraftChoice} from '../lib/quote-draft.mjs';
 import Clarification from './clarification.js';
 import QuoteReview from './quote-review.js';
 import QuotePdf from './quote-pdf.js';
 const undoMs=5000;
-const money=n=>new Intl.NumberFormat('th-TH',{style:'currency',currency:'THB',numberingSystem:'latn'}).format(n);
+
 export default function Page(){
+ const [locale,setLocale]=useState('th');
+ const t=localeCopy(locale).page;
+ const price=amount=>money(amount,locale);
+ useEffect(()=>{document.documentElement.lang=locale;document.title=locale=== 'en'?'Quote Desk · Quotation demo':'Quote Desk · เดโมใบเสนอราคา';},[locale]);
  const [shop,setShop]=useState(catalogs[0]),[message,setMessage]=useState(''),[submitted,setSubmitted]=useState(''),[result,setResult]=useState(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [pending,setPending]=useState(null),[notice,setNotice]=useState(''),[draftVersion,setDraftVersion]=useState(0);
  const [undo,setUndo]=useState(null);
@@ -26,9 +31,9 @@ export default function Page(){
  useEffect(()=>{
   if(!undo)return;
   const duration=Math.max(0,undo.until-Date.now());
-  const id=toast(undo.label,{
-   description:'ย้อนกลับได้ภายใน 5 วินาที',
-   action:{label:'ย้อนกลับ',onClick:()=>undoLast(undo)},
+  const id=toast(t[undo.label],{id:'quote-undo',
+   description:t.undoHint,
+   action:{label:t.undo,onClick:()=>undoLast(undo)},
    duration,
    testId:'quote-undo',
   });
@@ -37,7 +42,7 @@ export default function Page(){
    toast.dismiss(id);
   },duration);
   return ()=>{clearTimeout(timer);toast.dismiss(id);};
- },[undo]);
+ },[undo,t]);
  const amounts=draft?result.items.map(x=>x.lineTotal).filter(n=>n!==null):[];
  function remember(label,restoreMessage=false){
   const entry={label,until:Date.now()+undoMs,shop,message,restoreMessage,submitted,result,error,pending,notice,draftVersion};
@@ -55,18 +60,18 @@ export default function Page(){
  }
  function applyDraftChange(next){
   if(next===result)return;
-  remember(next.confirmed?'ยืนยันร่างแล้ว':'อัปเดตร่างแล้ว');
+  remember(next.confirmed?'draftConfirmed':'draftChanged');
   setResult(next);
  }
  function useSample(sample){
   const next=toArabicDigits(sample);
-  if(next!==message){remember('ใส่ข้อความตัวอย่างแล้ว',true);setMessage(next);}
+  if(next!==message){remember('sampleInserted',true);setMessage(next);}
   input.current?.focus();
  }
- function selectShop(c){if(c.id!==shop.id){remember('เปลี่ยนแคตตาล็อกแล้ว',true);setShop(c);setMessage('');setSubmitted('');setResult(null);setError('');setPending(null);setNotice('');}}
+ function selectShop(c){if(c.id!==shop.id){remember('catalogChanged',true);setShop(c);setMessage('');setSubmitted('');setResult(null);setError('');setPending(null);setNotice('');}}
  function openDraft(data,snapshot){setResult(beginDraft(data));setSubmitted(snapshot);setDraftVersion(v=>v+1);}
  function chooseDraft(choice){
-  remember({append:'เพิ่มรายการในใบเดิมแล้ว',replace:'เริ่มใบใหม่แล้ว',cancel:'ยกเลิกคำขอใหม่แล้ว'}[choice]);
+  remember({append:'appended',replace:'replaced',cancel:'canceled'}[choice]);
   const next=resolveDraftChoice(result,pending.data,choice);
   if(next!==result){
    setResult(next);setSubmitted(pending.snapshot);
@@ -82,25 +87,25 @@ export default function Page(){
    const r=await fetch('/api/intake',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({message:snapshot,catalog:shop.id}),signal:controller.signal});
    const data=await r.json();
    if(request.current!==controller)return;
-   if(!r.ok)throw Error(data.error||'อ่านคำขอไม่สำเร็จ');
-   remember('อ่านคำขอแล้ว');
+   if(!r.ok)throw Error('intakeError');
+   remember('read');
    if(draft){
     if(data.intent==='quote')setPending({data,snapshot});
-    else setNotice('ข้อความล่าสุดไม่เริ่มร่างใหม่ ร่างเดิมยังอยู่');
+    else setNotice('draftUnchanged');
    }else if(data.intent==='quote'){openDraft(data,snapshot);}
    else{setResult(data);setSubmitted(snapshot);}
-  }catch{if(request.current===controller)setError('อ่านคำขอไม่สำเร็จ ลองใหม่ได้โดยไม่เปลี่ยนร่างเดิม');}
+  }catch{if(request.current===controller)setError('intakeError');}
   finally{if(request.current===controller){request.current=null;setBusy(false);}}
  }
  return <>
- <header><div className="shell bar"><div className="brand"><span className="mark" aria-hidden="true">▤</span><div>Quote<span>Desk</span><small>FASTWORK PORTFOLIO</small></div></div><Badge variant="secondary">เดโม · ข้อมูลสมมติ</Badge></div></header>
+ <header><div className="shell bar"><div className="brand"><span className="mark" aria-hidden="true">▤</span><div>Quote<span>Desk</span><small>FASTWORK PORTFOLIO</small></div></div><div className="flex flex-wrap items-center justify-end gap-2"><Badge variant="secondary">{t.demo}</Badge><ToggleGroup type="single" variant="outline" size="sm" value={locale} aria-label={t.language} onValueChange={next=>{if(next)setLocale(next);}}><ToggleGroupItem value="th" lang="th">ไทย</ToggleGroupItem><ToggleGroupItem value="en" lang="en">English</ToggleGroupItem></ToggleGroup></div></div></header>
  <main className="shell">
-  <section className="intro"><div className="eyebrow">▰ &nbsp; QUOTE INTAKE / STEP 01</div><h1>จากข้อความ <span>สู่ร่างใบเสนอราคา</span></h1><p>เลือกแคตตาล็อก พิมพ์ขอราคา แล้วดูข้อมูลที่ระบบอ่านได้ก่อนส่งให้ฝ่ายขายตรวจ</p></section>
-  <section aria-labelledby="catalogTitle" className="catalog"><div className="sectionTitle"><h2 id="catalogTitle">เลือกแคตตาล็อกตัวอย่าง</h2><span className="eyebrow aux">03 CATALOGS</span></div>
+  <section className="intro"><div className="eyebrow">▰ &nbsp; {t.step}</div><h1>{t.title} <span>{t.titleAccent}</span></h1><p>{t.intro}</p></section>
+  <section aria-labelledby="catalogTitle" className="catalog"><div className="sectionTitle"><h2 id="catalogTitle">{t.catalogs}</h2><span className="eyebrow aux">{t.catalogCount}</span></div>
    <ToggleGroup type="single" variant="outline" spacing={2} value={shop.id} disabled={busy||!!pending} aria-labelledby="catalogTitle" className="choices" onValueChange={id=>{
     if(id)selectShop(catalogs.find(c=>c.id===id));
    }}>
-    {catalogs.map(c=><ToggleGroupItem key={c.id} value={c.id} className="catalog-choice"><span className="tile" aria-hidden="true">{c.icon}</span><span><strong>{c.title}</strong><small>{c.subtitle}</small></span><i aria-hidden="true"/></ToggleGroupItem>)}
+    {catalogs.map(c=><ToggleGroupItem key={c.id} value={c.id} className="catalog-choice"><span className="tile" aria-hidden="true">{c.icon}</span><span><strong>{catalogCopy(c,locale).title}</strong><small>{catalogCopy(c,locale).subtitle}</small></span><i aria-hidden="true"/></ToggleGroupItem>)}
    </ToggleGroup>
   </section>
   <div className="panels">
@@ -108,23 +113,23 @@ export default function Page(){
     <Card className="panel h-full gap-0 py-0">
      <CardHeader className="panelHead">
       <span className="tile">01</span>
-      <div><CardTitle><h2 id="inputTitle">ข้อความขอราคา</h2></CardTitle><CardDescription>พิมพ์เหมือนคุยกับร้านได้เลย</CardDescription></div>
+      <div><CardTitle><h2 id="inputTitle">{t.input}</h2></CardTitle><CardDescription>{t.inputHint}</CardDescription></div>
      </CardHeader>
      <CardContent>
       <form onSubmit={submit}>
        <FieldGroup className="gap-3">
         <Field data-disabled={busy||!!pending}>
-         <FieldLabel htmlFor="message">ข้อความของลูกค้า</FieldLabel>
-         <Textarea id="message" ref={input} maxLength={500} value={message} onChange={e=>setMessage(e.target.value)} placeholder="เช่น ขอราคากระดาษ A4 80 แกรม 2 รีม..." disabled={busy||!!pending} className="min-h-24"/>
-         <div className="hint"><span>ใช้ข้อมูลสมมติเท่านั้น</span><span>{message.length} / 500</span></div>
+         <FieldLabel htmlFor="message">{t.customerMessage}</FieldLabel>
+         <Textarea id="message" ref={input} maxLength={500} value={message} onChange={e=>setMessage(e.target.value)} placeholder={t.placeholder} disabled={busy||!!pending} className="min-h-24"/>
+         <div className="hint"><span>{t.synthetic}</span><span>{message.length} / 500</span></div>
         </Field>
-        <div className="samples"><span>ลองข้อความตัวอย่าง</span><div>
-         <Button type="button" variant="outline" size="sm" disabled={busy||!!pending} onClick={()=>useSample(shop.samples[0])}>ขอราคาหลายรายการ</Button>
-         <Button type="button" variant="outline" size="sm" disabled={busy||!!pending} onClick={()=>useSample(shop.samples[1])}>ขอราคารายการเดียว</Button>
-         <Button type="button" variant="outline" size="sm" disabled={busy||!!pending} onClick={()=>useSample(noQuoteExample)}>ถามสต็อก</Button>
+        <div className="samples"><span>{t.examples}</span><div>
+         <Button type="button" variant="outline" size="sm" disabled={busy||!!pending} onClick={()=>useSample(catalogCopy(shop,locale).samples[0])}>{t.multi}</Button>
+         <Button type="button" variant="outline" size="sm" disabled={busy||!!pending} onClick={()=>useSample(catalogCopy(shop,locale).samples[1])}>{t.single}</Button>
+         <Button type="button" variant="outline" size="sm" disabled={busy||!!pending} onClick={()=>useSample(stockExample(locale))}>{t.stock}</Button>
         </div></div>
-        <Button className="primary w-full justify-between" disabled={busy||!!pending||!message.trim()}>{busy?'กำลังอ่าน…':'อ่านคำขอราคา'}<ArrowRight data-icon="inline-end" aria-hidden="true"/></Button>
-        {error&&<Alert variant="destructive" className="warning"><AlertDescription>{error}</AlertDescription></Alert>}
+        <Button className="primary w-full justify-between" disabled={busy||!!pending||!message.trim()}>{busy?t.reading:t.submit}<ArrowRight data-icon="inline-end" aria-hidden="true"/></Button>
+        {error&&<Alert variant="destructive" className="warning"><AlertDescription>{t[error]}</AlertDescription></Alert>}
        </FieldGroup>
       </form>
      </CardContent>
@@ -134,30 +139,30 @@ export default function Page(){
     <Card className="panel h-full gap-0 py-0">
      <CardHeader className="panelHead">
       <span className="tile">02</span>
-      <div><CardTitle><h2 id="outputTitle">ผลการอ่าน</h2></CardTitle><CardDescription>ข้อมูลพร้อมตรวจ ไม่ใช่ออเดอร์จริง</CardDescription></div>
-      {result&&<Badge variant="outline" className="mode ml-auto">{result.mode==='fixture'?'ตัวอ่านจำลอง':result.mode==='typhoon'?'Typhoon':'โมเดลจริง'}</Badge>}
+      <div><CardTitle><h2 id="outputTitle">{t.output}</h2></CardTitle><CardDescription>{t.outputHint}</CardDescription></div>
+      {result&&<Badge variant="outline" className="mode ml-auto">{result.mode==='fixture'?t.fixture:result.mode==='typhoon'?'Typhoon':t.model}</Badge>}
      </CardHeader>
      <CardContent aria-live="polite" className="results">
-      {notice&&<Alert role="status" className="warning"><AlertDescription>{notice}</AlertDescription></Alert>}
+      {notice&&<Alert role="status" className="warning"><AlertDescription>{t[notice]}</AlertDescription></Alert>}
       {pending&&<Alert role="status" className="warning draft-choice" aria-labelledby="draft-choice-title">
-       <AlertDescription id="draft-choice-title"><strong>มีคำขอราคาใหม่ ร่างเดิมยังไม่เปลี่ยน</strong></AlertDescription>
+       <AlertDescription id="draft-choice-title"><strong>{t.pending}</strong></AlertDescription>
        <p className="source">{toArabicDigits(pending.snapshot)}</p>
        <div className="flex flex-wrap gap-2">
-        <Button size="sm" type="button" onClick={()=>chooseDraft('append')}>เพิ่มรายการในใบเดิม</Button>
-        <Button size="sm" variant="outline" type="button" onClick={()=>chooseDraft('replace')}>เริ่มใบใหม่แทนใบเดิม</Button>
-        <Button size="sm" variant="ghost" type="button" onClick={()=>chooseDraft('cancel')}>ยกเลิกคำขอใหม่</Button>
+        <Button size="sm" type="button" onClick={()=>chooseDraft('append')}>{t.append}</Button>
+        <Button size="sm" variant="outline" type="button" onClick={()=>chooseDraft('replace')}>{t.replace}</Button>
+        <Button size="sm" variant="ghost" type="button" onClick={()=>chooseDraft('cancel')}>{t.cancel}</Button>
        </div>
       </Alert>}
-      {draft?<><div className="resultBanner"><div><strong>ร่างใบเสนอราคา</strong><small>{shop.title} · {result.items.length} รายการ</small></div><Badge variant="secondary">{result.confirmed?'ยืนยันข้อมูลแล้ว':'ฉบับร่าง'}</Badge></div><ul className="items">{result.items.map((item,i)=><li key={i}><div><strong><span className="line-no">{i+1}.</span> {item.name||'ยังไม่ระบุสินค้า'}</strong><small>{item.sku||'ยังไม่จับคู่ SKU'} · {item.quantity??'ไม่ระบุจำนวน'} {item.unit||'ไม่ระบุหน่วย'}</small></div><div className="prices"><strong>{item.lineTotal!==null?money(item.lineTotal):'ยังไม่คิดราคา'}</strong>{item.unitPrice!==null&&<small>{money(item.unitPrice)} / {item.unit}</small>}</div></li>)}</ul><div className="sum"><span>รวมรายการที่คิดราคาได้</span><strong>{amounts.length?money(amounts.reduce((a,b)=>a+b,0)):'—'}</strong></div>{result.items.some(x=>x.lineTotal===null)&&<Alert variant="destructive" className="warning"><AlertDescription>บางรายการยังไม่คิดราคา เพราะข้อมูลไม่ครบหรือไม่ตรงแคตตาล็อก</AlertDescription></Alert>}</>
-      :<Empty className="empty min-h-48 border border-dashed"><EmptyHeader><EmptyMedia variant="icon"><span aria-hidden="true">▤</span></EmptyMedia><EmptyTitle>{result?(result.intent==='other'?'ไม่ใช่คำขอราคา':'ยังไม่ชัดว่าเป็นคำขอราคา'):'ยังไม่มีร่างใบเสนอราคา'}</EmptyTitle><EmptyDescription>{result?'ยังไม่เปิดร่างใบเสนอราคาจากข้อความนี้':'ส่งข้อความเพื่อดูเจตนา รายการสินค้า และราคาจากแคตตาล็อก'}</EmptyDescription></EmptyHeader></Empty>}
+      {draft?<><div className="resultBanner"><div><strong>{t.draft}</strong><small>{catalogCopy(shop,locale).title} · {itemCount(result.items.length,locale)}</small></div><Badge variant="secondary">{result.confirmed?t.confirmed:t.draftStatus}</Badge></div><ul className="items">{result.items.map((item,i)=><li key={i}><div><strong><span className="line-no">{i+1}.</span> {displaySku(item.sku,item.name,locale)||t.missingProduct}</strong><small>{item.sku||t.missingSku} · {item.quantity??t.missingQuantity} {displayUnit(item.unit,locale,item.quantity)||t.missingUnit}</small></div><div className="prices"><strong>{item.lineTotal!==null?price(item.lineTotal):t.unpriced}</strong>{item.unitPrice!==null&&<small>{price(item.unitPrice)} / {displayUnit(item.unit,locale)}</small>}</div></li>)}</ul><div className="sum"><span>{t.total}</span><strong>{amounts.length?price(amounts.reduce((a,b)=>a+b,0)):'—'}</strong></div>{result.items.some(x=>x.lineTotal===null)&&<Alert variant="destructive" className="warning"><AlertDescription>{t.unpricedWarning}</AlertDescription></Alert>}</>
+      :<Empty className="empty min-h-48 border border-dashed"><EmptyHeader><EmptyMedia variant="icon"><span aria-hidden="true">▤</span></EmptyMedia><EmptyTitle>{result?(result.intent==='other'?t.other:t.ambiguous):t.empty}</EmptyTitle><EmptyDescription>{result?t.notOpened:t.emptyHint}</EmptyDescription></EmptyHeader></Empty>}
      </CardContent>
-     {draft&&<div hidden={busy||!!pending}><Clarification key={draftVersion} draft={result} onChange={applyDraftChange}/></div>}
-     {draft&&!pending&&!busy&&<QuoteReview key={draftVersion} draft={result} shop={shop} onChange={applyDraftChange}/>}
-     {draft&&!pending&&!busy&&<QuotePdf key={draftVersion} draft={result}/>}
-     {submitted&&<CardFooter><p className="source">ข้อความต้นทาง: {toArabicDigits(submitted)}</p></CardFooter>}
+     {draft&&<div hidden={busy||!!pending}><Clarification key={draftVersion} draft={result} locale={locale} onChange={applyDraftChange}/></div>}
+     {draft&&!pending&&!busy&&<QuoteReview key={draftVersion} draft={result} shop={shop} locale={locale} onChange={applyDraftChange}/>}
+     {draft&&!pending&&!busy&&<QuotePdf key={draftVersion} draft={result} locale={locale}/> }
+     {submitted&&<CardFooter><p className="source">{t.source}: {toArabicDigits(submitted)}</p></CardFooter>}
     </Card>
    </section>
   </div>
-  <footer><span>● ราคามาจากแคตตาล็อกตัวอย่าง ไม่ได้ให้โมเดลตั้งราคา</span><span>QUOTE DESK / PROTOTYPE</span></footer>
+  <footer><span>● {t.catalogPricing}</span><span>{t.prototype}</span></footer>
  </main></>;
 }
