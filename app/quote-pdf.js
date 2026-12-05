@@ -43,7 +43,7 @@ export default function QuotePdf({draft,locale='th'}){
   }
  }
 
- return <div className="flex flex-col items-start gap-2 px-5 pb-4">
+ return <div className="quote-pdf-actions flex flex-col items-start gap-2">
   <Button type="button" onClick={download} disabled={working||!ready} aria-describedby={!ready?'quote-pdf-blocked':undefined} data-testid="quote-pdf-download">
    <Download data-icon="inline-start" aria-hidden="true"/>
    {working?copy.working:copy.download}

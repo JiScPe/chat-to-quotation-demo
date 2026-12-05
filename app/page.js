@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState} from 'react';
 import {toast} from 'sonner';
-import {ArrowRight} from 'lucide-react';
+import {ArrowRight, FileText, Package, PenLine, Zap} from 'lucide-react';
 import {Alert,AlertDescription} from '@/components/ui/alert';
 import {Badge} from '@/components/ui/badge';
 import {Button} from '@/components/ui/button';
@@ -18,6 +18,7 @@ import Clarification from './clarification.js';
 import QuoteReview from './quote-review.js';
 import QuotePdf from './quote-pdf.js';
 const undoMs=5000;
+const catalogIcons={office:PenLine,packaging:Package,electrical:Zap};
 
 export default function Page(){
  const [locale,setLocale]=useState('th');
@@ -104,14 +105,14 @@ export default function Page(){
   finally{if(request.current===controller){request.current=null;setBusy(false);}}
  }
  return <>
- <header><div className="shell bar"><div className="brand"><span className="mark" aria-hidden="true">▤</span><div>Quote<span>Desk</span><small>FASTWORK PORTFOLIO</small></div></div><div className="flex flex-wrap items-center justify-end gap-2"><Badge variant="secondary">{t.demo}</Badge><ToggleGroup type="single" variant="outline" size="sm" className="locale-switch" value={locale} aria-label={t.language} onValueChange={next=>{if(next)setLocale(next);}}><ToggleGroupItem value="th" lang="th">ไทย</ToggleGroupItem><ToggleGroupItem value="en" lang="en">English</ToggleGroupItem></ToggleGroup></div></div></header>
+ <header><div className="shell bar"><div className="brand"><span className="mark"><FileText aria-hidden="true"/></span><div>Quote<span>Desk</span><small>FASTWORK PORTFOLIO</small></div></div><div className="flex flex-wrap items-center justify-end gap-2"><Badge variant="secondary">{t.demo}</Badge><ToggleGroup type="single" variant="outline" size="sm" className="locale-switch" value={locale} aria-label={t.language} onValueChange={next=>{if(next)setLocale(next);}}><ToggleGroupItem value="th" lang="th">ไทย</ToggleGroupItem><ToggleGroupItem value="en" lang="en">English</ToggleGroupItem></ToggleGroup></div></div></header>
  <main className="shell">
-  <section className="intro"><div className="eyebrow">▰ &nbsp; {t.step}</div><h1>{t.title} <span>{t.titleAccent}</span></h1><p>{t.intro}</p></section>
-  <section aria-labelledby="catalogTitle" className="catalog"><div className="sectionTitle"><h2 id="catalogTitle">{t.catalogs}</h2><span className="eyebrow aux">{t.catalogCount}</span></div>
+  <section className="intro"><h1>{t.title} <span>{t.titleAccent}</span></h1><p>{t.intro}</p></section>
+  <section aria-labelledby="catalogTitle" className="catalog"><div className="sectionTitle"><h2 id="catalogTitle">{t.catalogs}</h2><span className="aux">{t.catalogCount}</span></div>
    <ToggleGroup type="single" variant="outline" spacing={2} value={shop.id} disabled={busy||!!pending} aria-labelledby="catalogTitle" className="choices" onValueChange={id=>{
     if(id)selectShop(catalogs.find(c=>c.id===id));
    }}>
-    {catalogs.map(c=><ToggleGroupItem key={c.id} value={c.id} className="catalog-choice"><span className="tile" aria-hidden="true">{c.icon}</span><span><strong>{catalogCopy(c,locale).title}</strong><small>{catalogCopy(c,locale).subtitle}</small></span><i aria-hidden="true"/></ToggleGroupItem>)}
+    {catalogs.map(c=>{const Icon=catalogIcons[c.id]??Package;return <ToggleGroupItem key={c.id} value={c.id} className="catalog-choice"><span className="tile"><Icon aria-hidden="true"/></span><span><strong>{catalogCopy(c,locale).title}</strong><small>{catalogCopy(c,locale).subtitle}</small></span><i aria-hidden="true"/></ToggleGroupItem>;})}
    </ToggleGroup>
   </section>
   <div className="panels">
@@ -162,7 +163,7 @@ export default function Page(){
        </div>
       </Alert>}
       {draft?<><div className="resultBanner"><div><strong>{t.draft}</strong><small>{catalogCopy(shop,locale).title} · {itemCount(result.items.length,locale)}</small></div><Badge variant="secondary">{result.confirmed?t.confirmed:t.draftStatus}</Badge></div><ul className="items">{result.items.map((item,i)=><li key={i}><div><strong><span className="line-no">{i+1}.</span> {displaySku(item.sku,item.name,locale)||t.missingProduct}</strong><small>{item.sku||t.missingSku} · {item.quantity??t.missingQuantity} {displayUnit(item.unit,locale,item.quantity)||t.missingUnit}</small></div><div className="prices"><strong>{item.lineTotal!==null?price(item.lineTotal):t.unpriced}</strong>{item.unitPrice!==null&&<small>{price(item.unitPrice)} / {displayUnit(item.unit,locale)}</small>}</div></li>)}</ul><div className="sum"><span>{t.total}</span><strong>{amounts.length?price(amounts.reduce((a,b)=>a+b,0)):'—'}</strong></div>{result.items.some(x=>x.lineTotal===null)&&<Alert variant="destructive" className="warning"><AlertDescription>{t.unpricedWarning}</AlertDescription></Alert>}</>
-      :<Empty className="empty min-h-48 border border-dashed"><EmptyHeader><EmptyMedia variant="icon"><span aria-hidden="true">▤</span></EmptyMedia><EmptyTitle>{result?(result.intent==='other'?t.other:t.ambiguous):t.empty}</EmptyTitle><EmptyDescription>{result?t.notOpened:t.emptyHint}</EmptyDescription></EmptyHeader></Empty>}
+      :<Empty className="empty min-h-48 border border-dashed"><EmptyHeader><EmptyMedia variant="icon"><FileText aria-hidden="true"/></EmptyMedia><EmptyTitle>{result?(result.intent==='other'?t.other:t.ambiguous):t.empty}</EmptyTitle><EmptyDescription>{result?t.notOpened:t.emptyHint}</EmptyDescription></EmptyHeader></Empty>}
      </CardContent>
      {draft&&<div hidden={busy||!!pending}><Clarification key={draftVersion} draft={result} locale={locale} onChange={applyDraftChange}/></div>}
      {draft&&!pending&&!busy&&<QuoteReview key={`review-${draftVersion}`} draft={result} shop={shop} locale={locale} onChange={applyDraftChange}/>}
@@ -171,6 +172,6 @@ export default function Page(){
     </Card>
    </section>
   </div>
-  <footer><span>● {t.catalogPricing}</span><span>{t.prototype}</span></footer>
+  <footer><span>{t.catalogPricing}</span><span>{t.prototype}</span></footer>
  </main></>;
 }
