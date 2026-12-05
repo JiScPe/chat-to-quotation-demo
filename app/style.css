@@ -78,3 +78,5 @@
 .panel .followup-form{padding:0}.confirmation-result{font-weight:700;color:var(--green)}
 
 .line-no{font-variant-numeric:tabular-nums;margin-inline-end:.25rem}
+
+.locale-switch button[data-state=on],.locale-switch button:hover{background:#b8ecdc;color:#122d3d}
