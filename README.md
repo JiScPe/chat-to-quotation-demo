@@ -81,3 +81,11 @@ npm run dev
 3. กด **ย้อนกลับ** บน toast ภายใน 5 วินาที ระบบจะคืนร่างยอด 330 บาทและแสดงตัวเลือกเดิมอีกครั้ง ถ้าปล่อยให้หมดเวลา ระบบจะเก็บผลของการกระทำนั้นไว้
 
 [ภาพตัวเลือกก่อนเปลี่ยนร่าง](docs/verification/issue-3-draft-choice.png) · [ภาพรวมรายการและ Undo toast](docs/verification/issue-3-after-append.png)
+
+## Public demo AI quota
+
+No login is required. Only use fictional names, phone numbers, and product requests. The live extractor allows up to `DEMO_AI_MAX_CALLS_PER_HOUR` provider attempts per running server instance (default: 20 per hour; 0 disables live AI). Failed provider attempts count; invalid requests and deterministic examples do not. This is a demo setting, not a product quota or a distributed guarantee: the counter resets on restart and is not shared by multiple instances.
+
+When the live extractor returns HTTP 429, the page keeps the current draft and offers **ดูผลตัวอย่าง (ไม่เรียก AI)**. This runs a fixed catalog sample marked **ตัวอ่านจำลอง**, never the visitor's message. The same mode available for development remains separate: `QUOTE_EXTRACTOR=fixture` uses the deterministic reader and makes no live calls.
+
+Verification: [quota notice and sample result in Edge](docs/verification/issue-7-quota-sample.png).
